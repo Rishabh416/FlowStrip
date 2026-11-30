@@ -2,7 +2,8 @@
 #include <iostream>
 #include <algorithm>
 #include <vector>
-#include <stdexcept> // NEW_CODE
+#include "GravityRenderer.h"
+
 
 struct Vector2{
     float x = 0.0f;
@@ -95,20 +96,28 @@ int main() {
     inputs.mass = 0.2f;
     inputs.gravity = 9.81f;
     const float dt = 0.02f; // time step (seconds)
-   
+
+    //creates the renderer once the minX and maxX are known
+    GravityRenderer renderer(minX, maxX);
+    const std::size_t numLEDs = 100; // put number of LEDs here
+    
     
     for(int i = 0; i < 1000; ++i){
         update(state, inputs, dt, polynomial);
-    
-        std::cout 
-        //     << "Position" << state.position << "m"
-        //     << "Velocity" << state.velocity << "m/s"
+        //renders the current position of the particle to pick LED and save the on/off and RGB values of all LEDs in the frame
+        LEDFrame frame = renderer.render(state.positionVector.x, numLEDs); // put number of LEDs here
+        
+        std::cout            
+            //     << "Position" << state.position << "m"
+            //     << "Velocity" << state.velocity << "m/s"
             << "X Position " << state.positionVector.x << " m"
-        //     << "Y Position" << state.positionVector.y << "m"
-        //     << "Total Energy" << (0.5*inputs.mass*state.velocity*state.velocity)+(inputs.mass*9.81*state.positionVector.y) << "J"
+            //     << "Y Position" << state.positionVector.y << "m"
+            //     << "Total Energy" << (0.5*inputs.mass*state.velocity*state.velocity)+(inputs.mass*9.81*state.positionVector.y) << "J"
             << "\n";
+      
+        
     }
-    
+
     return 0;
     
 }
