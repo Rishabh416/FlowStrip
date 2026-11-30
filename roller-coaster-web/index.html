@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Roller Coaster Physics</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>Roller Coaster Physics</h1>
+
+  <label for="type">Physics type:</label>
+  <select id="type">
+    <option value="momentum">Momentum</option>
+    <option value="velocity">Velocity</option>
+  </select>
+
+  <br><br>
+
+  <label for="photo">Track photo:</label>
+  <input type="file" id="photo" accept="image/*">
+
+  <br><br>
+
+  <button id="uploadBtn">Upload</button>
+  <button id="latestBtn">Show latest curve</button>
+
+  <p id="msg">Ready.</p>
+
+  <div style="max-width: 600px;">
+    <canvas id="curveChart"></canvas>
+  </div>
+
+  <h2>Hourglass timer</h2>
+
+  <label for="seconds">Time (seconds):</label>
+  <input type="number" id="seconds" min="1" step="1" placeholder="e.g. 30">
+  <button id="timerBtn">Start timer</button>
+
+  <p id="timerMsg"></p>
+
+  <script>
+    const sb = supabase.createClient('https://vsnafdnhunahpuyvkgmw.supabase.co', 'sb_publishable_VHX402pVBC-2Fkj2YacFug_pdWmXW_R');
+
+    const typeInput = document.getElementById('type');
+    const photoInput = document.getElementById('photo');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const latestBtn = document.getElementById('latestBtn');
+    const msg = document.getElementById('msg');
+    const canvas = document.getElementById('curveChart');
+
+    const secondsInput = document.getElementById('seconds');
+    const timerBtn = document.getElementById('timerBtn');
+    const timerMsg = document.getElementById('timerMsg');
+
+    let chart = null;
+    let runCount = 0;
+
+    const HIGHEST_POWER_FIRST = true;
+
+    function parseCurve(curve) {
+      if (typeof curve === 'string') {
+        return JSON.parse(curve);
+      }
+      return curve;
+    }
+
+    function showRow(row) {
+      if (!row.curve) {
+        return;
+      }
+      if (row.x_max === null || row.x_max === undefined) {
+        msg.textContent = 'Curve found, but x_max is missing, so I can\'t draw it yet.';
+        return;
+      }
+      const coeffs = parseCurve(row.curve);
+      const xMin = (row.x_min === null || row.x_min === undefined) ? 0 : row.x_min;
+      msg.textContent = 'Curve ready!';
+      drawCurve(coeffs, xMin, row.x_max);
+    }
+
+    function drawCurve(coefficients, xMin, xMax) {
+      let coeffs = coefficients;
+      if (!HIGHEST_POWER_FIRST) {
+        coeffs = [...coefficients].reverse();
+      }
+
+      const chartPoints = [];
+      const steps = 200;
+
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + (xMax - xMin) * (i / steps);
+
+        let y = 0;
+        for (const c of coeffs) {
+          y = y * x + c;
+        }
+
+        chartPoints.push({ x: x, y: y });
+      }
+
+      if (chart) {
+        chart.destroy();
+      }
+
+      chart = new Chart(canvas, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: 'Detected curve',
+            data: chartPoints,
+            showLine: true,
+            pointRadius: 0
+          }]
+        },
+        options: {
+          scales: {
+            x: { title: { display: true, text: 'x (pixels)' } },
+            y: { reverse: true, title: { display: true, text: 'y (pixels)' } }
+          }
+        }
+      });
+    }
+
+    function listenForCurve(runId) {
+      sb.channel('run-' + runId)
+        .on('postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'runs', filter: 'id=eq.' + runId },
+          (payload) => {
+            const updatedRow = payload.new;
+
+            if (updatedRow.curve) {
+              showRow(updatedRow);
+            } else if (updatedRow.status === 'processing') {
+              msg.textContent = 'The Pi is detecting the curve...';
+            }
+          })
+        .subscribe();
+    }
+
+    function listenForTimer(timerId, seconds) {
+      sb.channel('timer-' + timerId)
+        .on('postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'timers', filter: 'id=eq.' + timerId },
+          (payload) => {
+            const updatedTimer = payload.new;
+
+            if (updatedTimer.status === 'running') {
+              timerMsg.textContent = 'Hourglass running for ' + seconds + ' seconds...';
+            }
+            if (updatedTimer.status === 'done') {
+              timerMsg.textContent = 'Time\'s up!';
+            }
+          })
+        .subscribe();
+    }
+
+    latestBtn.addEventListener('click', async () => {
+      msg.textContent = 'Loading latest curve...';
+
+      const { data: rows, error } = await sb
+        .from('runs')
+        .select('*')
+        .not('curve', 'is', null)
+        .order('id', { ascending: false })
+        .limit(1);
+
+      if (error) {
+        msg.textContent = 'Database error: ' + error.message;
+        return;
+      }
+      if (rows.length === 0) {
+        msg.textContent = 'No curves in the database yet.';
+        return;
+      }
+
+      showRow(rows[0]);
+    });
+
+    uploadBtn.addEventListener('click', async () => {
+      const file = photoInput.files[0];
+
+      if (!file) {
+        msg.textContent = 'Please choose a photo first.';
+        return;
+      }
+
+      msg.textContent = 'Uploading photo...';
+
+      const extension = file.name.split('.').pop();
+      const path = Date.now() + '.' + extension;
+
+      const { error: uploadError } = await sb.storage.from('photos').upload(path, file);
+      if (uploadError) {
+        msg.textContent = 'Photo upload error: ' + uploadError.message;
+        return;
+      }
+
+      const { data: row, error: insertError } = await sb
+        .from('runs')
+        .insert({ type: typeInput.value, photo_url: path })
+        .select()
+        .single();
+
+      if (insertError) {
+        msg.textContent = 'Database error: ' + insertError.message;
+        return;
+      }
+
+      runCount = runCount + 1;
+      msg.textContent = 'Uploaded! Run #' + runCount + ' is waiting for the Pi.';
+      listenForCurve(row.id);
+    });
+
+    timerBtn.addEventListener('click', async () => {
+      const seconds = Number(secondsInput.value);
+
+      if (!Number.isInteger(seconds) || seconds <= 0) {
+        timerMsg.textContent = 'Please enter a whole number of seconds above 0.';
+        return;
+      }
+
+      timerMsg.textContent = 'Sending timer...';
+
+      const { data: timer, error } = await sb
+        .from('timers')
+        .insert({ seconds: seconds })
+        .select()
+        .single();
+
+      if (error) {
+        timerMsg.textContent = 'Database error: ' + error.message;
+        return;
+      }
+
+      timerMsg.textContent = 'Timer for ' + seconds + ' seconds sent! Waiting for the Pi...';
+      listenForTimer(timer.id, seconds);
+    });
+  </script>
+</body>
+</html>

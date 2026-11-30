@@ -4,6 +4,7 @@
 #include <vector>
 #include "GravityRenderer.h"
 
+#include <stdexcept>
 
 struct Vector2{
     float x = 0.0f;
