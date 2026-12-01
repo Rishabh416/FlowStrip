@@ -1,48 +1,297 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Roller Coaster Physics</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowStrip · Roller Coaster Physics</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+
+    :root {
+      --navy: #0a1a33;
+      --deep: #0f2a52;
+      --blue: #2f6fed;
+      --sky: #5fa8ff;
+      --ice: #dbeaff;
+      --card: rgba(255, 255, 255, 0.07);
+      --card-border: rgba(150, 195, 255, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--ice);
+      background: radial-gradient(circle at 50% 0%, var(--deep) 0%, var(--navy) 70%);
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px 60px;
+      overflow-x: hidden;
+    }
+
+    
+    .symbols {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .symbols span {
+      position: absolute;
+      color: rgba(95, 168, 255, 0.13);
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      animation: drift 14s ease-in-out infinite;
+    }
+    @keyframes drift {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50%      { transform: translateY(-22px) rotate(6deg); }
+    }
+
+   
+    main {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 720px;
+      text-align: center;
+    }
+
+    .atom {
+      width: 110px;
+      height: 110px;
+      margin: 0 auto 8px;
+      animation: spin 18s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    h1 {
+      margin: 0;
+      font-size: 2.4rem;
+      letter-spacing: 0.5px;
+      color: white;
+    }
+    .subtitle {
+      margin: 6px 0 28px;
+      color: var(--sky);
+      font-size: 1.05rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 26px 24px;
+      margin-bottom: 24px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      font-size: 1.35rem;
+      color: white;
+    }
+    h2 .icon { color: var(--sky); margin-right: 6px; }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    label { font-weight: 600; }
+
+   
+    select,
+    input[type="number"] {
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--navy);
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 1rem;
+      min-width: 180px;
+      transition: border-color 0.2s;
+    }
+    select:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--sky);
+    }
+
+    #photo { display: none; }
+    .file-label {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.12);
+      border: 2px dashed var(--sky);
+      color: white;
+      border-radius: 10px;
+      padding: 10px 18px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .file-label:hover {
+      transform: scale(1.06);
+      background: rgba(95, 168, 255, 0.2);
+    }
+    #fileName {
+      color: var(--ice);
+      font-size: 0.95rem;
+      opacity: 0.50;
+    }
+
+    
+    button {
+      background: linear-gradient(135deg, var(--blue), var(--sky));
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 26px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(47, 111, 237, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    button:hover {
+      transform: scale(1.1);
+      box-shadow: 0 10px 24px rgba(95, 168, 255, 0.55);
+    }
+    button:active { transform: scale(0.97); }
+
+    button.secondary {
+      background: transparent;
+      border: 2px solid var(--sky);
+      box-shadow: none;
+    }
+    button.secondary:hover {
+      background: rgba(95, 168, 255, 0.15);
+      box-shadow: 0 10px 24px rgba(95, 168, 255, 0.3);
+    }
+
+  
+    .status {
+      display: inline-block;
+      margin: 6px 0 0;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(95, 168, 255, 0.15);
+      color: var(--ice);
+      min-height: 1em;
+    }
+    .status:empty { display: none; }
+
+   
+    .chart-box {
+      background: white;
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 18px;
+    }
+
+    footer {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: rgba(219, 234, 255, 0.55);
+    }
+
+   
+    @media (prefers-reduced-motion: reduce) {
+      .symbols span, .atom { animation: none; }
+      button:hover, .file-label:hover { transform: none; }
+    }
+  </style>
 </head>
 <body>
-  <h1>Roller Coaster Physics</h1>
 
-  <label for="type">Physics type:</label>
-  <select id="type">
-    <option value="momentum">Momentum</option>
-    <option value="velocity">Velocity</option>
-  </select>
 
-  <br><br>
-
-  <label for="photo">Track photo:</label>
-  <input type="file" id="photo" accept="image/*">
-
-  <br><br>
-
-  <button id="uploadBtn">Upload</button>
-  <button id="latestBtn">Show latest curve</button>
-
-  <p id="msg">Ready.</p>
-
-  <div style="max-width: 600px;">
-    <canvas id="curveChart"></canvas>
+  <div class="symbols" aria-hidden="true">
+    <span style="top: 8%;  left: 6%;  font-size: 3.2rem;">Δ</span>
+    <span style="top: 18%; left: 85%; font-size: 2.4rem; animation-delay: -3s;">m1v1 = m2v2</span>
+    <span style="top: 40%; left: 3%;  font-size: 2.2rem; animation-delay: -6s;">F = ma</span>
+    <span style="top: 62%; left: 90%; font-size: 3.4rem; animation-delay: -2s;">∫</span>
+    <span style="top: 78%; left: 8%;  font-size: 2.6rem; animation-delay: -8s;">ω</span>
+    <span style="top: 88%; left: 72%; font-size: 2.2rem; animation-delay: -5s;">p = mv</span>
+    <span style="top: 30%; left: 70%; font-size: 2.8rem; animation-delay: -10s;">λ</span>
+    <span style="top: 52%; left: 22%; font-size: 2rem;   animation-delay: -4s;">½mv²</span>
+    <span style="top: 5%;  left: 45%; font-size: 2.4rem; animation-delay: -7s;">Σ</span>
+    <span style="top: 70%; left: 45%; font-size: 2.2rem; animation-delay: -1s;">mgh</span>
   </div>
 
-  <h2>Hourglass timer</h2>
+  <main>
+    
+    <svg class="atom" viewBox="0 0 100 100" aria-hidden="true">
+      <g fill="none" stroke="#5fa8ff" stroke-width="2.5"> 
+        <ellipse cx="50" cy="50" rx="44" ry="16"/>
+        <ellipse cx="50" cy="50" rx="44" ry="16" transform="rotate(60 50 50)"/>
+        <ellipse cx="50" cy="50" rx="44" ry="16" transform="rotate(120 50 50)"/>
+      </g>
+      <circle cx="50" cy="50" r="7" fill="#dbeaff"/>
+    </svg>
 
-  <label for="seconds">Time (seconds):</label>
-  <input type="number" id="seconds" min="1" step="1" placeholder="e.g. 30">
-  <button id="timerBtn">Start timer</button>
+    <h1>Roller Coaster Physics</h1>
+    
+  
+    <section class="card">
+      <h2><span class="icon">⤳</span>Your track</h2>
 
-  <p id="timerMsg"></p>
+      <div class="row">
+        <label for="type">Physics type</label>
+        <select id="type">
+          <option value="momentum">Momentum</option>
+          <option value="velocity">Velocity</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label class="file-label" for="photo">📷 Choose track photo</label>
+        <input type="file" id="photo" accept="image/*">
+        <span id="fileName">No photo chosen</span>
+      </div>
+
+      <div class="row">
+        <button id="uploadBtn">Upload</button>
+        <button id="latestBtn" class="secondary">Show latest curve</button>
+      </div>
+
+      <p id="msg" class="status">Ready.</p>
+
+      <div class="chart-box" id="chartBox" style="display: none;">
+        <canvas id="curveChart"></canvas>
+      </div>
+    </section>
+
+    
+    <section class="card">
+      <h2><span class="icon">⧗</span>Hourglass timer</h2>
+
+      <div class="row">
+        <label for="seconds">Time (seconds)</label>
+        <input type="number" id="seconds" min="1" step="1" placeholder="e.g. 30">
+        <button id="timerBtn">Start timer</button>
+      </div>
+
+      <p id="timerMsg" class="status"></p>
+    </section>
+
+    
+  </main>
 
   <script>
     const sb = supabase.createClient('https://vsnafdnhunahpuyvkgmw.supabase.co', 'sb_publishable_VHX402pVBC-2Fkj2YacFug_pdWmXW_R');
 
     const typeInput = document.getElementById('type');
     const photoInput = document.getElementById('photo');
+    const fileName = document.getElementById('fileName');
     const uploadBtn = document.getElementById('uploadBtn');
     const latestBtn = document.getElementById('latestBtn');
     const msg = document.getElementById('msg');
@@ -56,6 +305,11 @@
     let runCount = 0;
 
     const HIGHEST_POWER_FIRST = true;
+
+  
+    photoInput.addEventListener('change', () => {
+      fileName.textContent = photoInput.files[0] ? photoInput.files[0].name : 'No photo chosen';
+    });
 
     function parseCurve(curve) {
       if (typeof curve === 'string') {
@@ -102,6 +356,8 @@
         chart.destroy();
       }
 
+      document.getElementById('chartBox').style.display = 'block';
+
       chart = new Chart(canvas, {
         type: 'scatter',
         data: {
@@ -109,7 +365,9 @@
             label: 'Detected curve',
             data: chartPoints,
             showLine: true,
-            pointRadius: 0
+            pointRadius: 0,
+            borderColor: '#2f6fed',
+            borderWidth: 3
           }]
         },
         options: {
