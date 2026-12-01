@@ -3,8 +3,16 @@
 #include <algorithm>
 #include <vector>
 #include "GravityRenderer.h"
+#include <cstddef>
+#include <stdexcept> 
+#include <nlohmann/json.hpp>
+#include <curl/curl.h>
+nlohmann::json getLatestRow(
+    const std::string& url,
+    const std::string& key,
+    const std::string& table
+);
 
-#include <stdexcept>
 
 struct Vector2{
     float x = 0.0f;
@@ -98,6 +106,9 @@ int main() {
     inputs.gravity = 9.81f;
     const float dt = 0.02f; // time step (seconds)
 
+    const auto row = getLatestRow("https://nwdfvgnkyamlatzhzlbw.supabase.co", "sb_publishable_TG3krEs4FqGq7qXxlLrsHg_ispC5P-l", "runs");
+    const double minX = row.at("x_min").get<double>();
+    const double maxX = row.at("x_max").get<double>();
     //creates the renderer once the minX and maxX are known
     GravityRenderer renderer(minX, maxX);
     const std::size_t numLEDs = 100; // put number of LEDs here
@@ -121,4 +132,4 @@ int main() {
 
     return 0;
     
-}
+} // yay
